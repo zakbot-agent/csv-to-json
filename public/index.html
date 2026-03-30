@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>csv-to-json Converter</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --border: #2a2a3a;
+    --text: #e4e4ef;
+    --text-muted: #8888aa;
+    --accent: #6c63ff;
+    --accent-hover: #7b73ff;
+    --success: #4caf50;
+    --error: #f44336;
+    --radius: 8px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  select, input[type="text"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    outline: none;
+  }
+
+  select:focus, input:focus { border-color: var(--accent); }
+
+  label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    height: calc(100vh - 64px);
+  }
+
+  @media (max-width: 768px) {
+    .main {
+      grid-template-columns: 1fr;
+      height: auto;
+    }
+    .panel { min-height: 40vh; }
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+  }
+
+  .panel:last-child { border-right: none; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .panel-header span {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  .panel-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: var(--radius);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  button:hover { background: var(--accent-hover); }
+
+  button.secondary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  button.secondary:hover { border-color: var(--accent); }
+
+  textarea {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    border: none;
+    padding: 16px;
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+    width: 100%;
+  }
+
+  textarea::placeholder { color: var(--text-muted); }
+
+  .output-area {
+    flex: 1;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .error { color: var(--error); }
+
+  .drop-zone {
+    position: relative;
+  }
+
+  .drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(108, 99, 255, 0.15);
+    border: 2px dashed var(--accent);
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    color: var(--accent);
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .drop-zone.dragover .drop-overlay {
+    display: flex;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--success);
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 100;
+  }
+
+  .toast.show { opacity: 1; }
+
+  .upload-btn {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-btn input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>csv-to-json</h1>
+  <div class="controls">
+    <label>From:
+      <select id="fromFormat">
+        <option value="csv">CSV</option>
+        <option value="json">JSON</option>
+        <option value="yaml">YAML</option>
+      </select>
+    </label>
+    <label>To:
+      <select id="toFormat">
+        <option value="json">JSON</option>
+        <option value="csv">CSV</option>
+        <option value="yaml">YAML</option>
+      </select>
+    </label>
+    <label>Delimiter:
+      <input type="text" id="delimiter" value="," style="width:40px;text-align:center;">
+    </label>
+    <label>
+      <input type="checkbox" id="prettyPrint" checked> Pretty
+    </label>
+  </div>
+</header>
+
+<div class="main">
+  <!-- Input Panel -->
+  <div class="panel drop-zone" id="inputPanel">
+    <div class="panel-header">
+      <span>Input</span>
+      <div class="panel-actions">
+        <button class="secondary upload-btn">
+          Upload
+          <input type="file" id="fileUpload" accept=".csv,.json,.yaml,.yml,.txt">
+        </button>
+        <button class="secondary" id="clearBtn">Clear</button>
+      </div>
+    </div>
+    <div class="drop-overlay">Drop file here</div>
+    <textarea id="inputText" placeholder="Paste your CSV, JSON, or YAML here...
+Or upload / drag & drop a file.
+
+Example CSV:
+name,age,city
+Alice,30,Paris
+Bob,25,London"></textarea>
+  </div>
+
+  <!-- Output Panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Output</span>
+      <div class="panel-actions">
+        <button id="copyBtn" class="secondary">Copy</button>
+        <button id="downloadBtn" class="secondary">Download</button>
+      </div>
+    </div>
+    <div class="output-area" id="outputArea"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const inputText = document.getElementById('inputText');
+  const outputArea = document.getElementById('outputArea');
+  const fromFormat = document.getElementById('fromFormat');
+  const toFormat = document.getElementById('toFormat');
+  const delimiter = document.getElementById('delimiter');
+  const prettyPrint = document.getElementById('prettyPrint');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const fileUpload = document.getElementById('fileUpload');
+  const inputPanel = document.getElementById('inputPanel');
+  const toast = document.getElementById('toast');
+
+  let debounceTimer;
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  function doConvert() {
+    const input = inputText.value.trim();
+    if (!input) {
+      outputArea.textContent = '';
+      outputArea.classList.remove('error');
+      return;
+    }
+
+    fetch('/api/convert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: inputText.value,
+        from: fromFormat.value,
+        to: toFormat.value,
+        options: {
+          delimiter: delimiter.value || ',',
+          pretty: prettyPrint.checked,
+        }
+      })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.success) {
+        outputArea.textContent = data.result;
+        outputArea.classList.remove('error');
+      } else {
+        outputArea.textContent = 'Error: ' + data.error;
+        outputArea.classList.add('error');
+      }
+    })
+    .catch(err => {
+      outputArea.textContent = 'Network error: ' + err.message;
+      outputArea.classList.add('error');
+    });
+  }
+
+  function scheduleConvert() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(doConvert, 300);
+  }
+
+  inputText.addEventListener('input', scheduleConvert);
+  fromFormat.addEventListener('change', scheduleConvert);
+  toFormat.addEventListener('change', scheduleConvert);
+  delimiter.addEventListener('input', scheduleConvert);
+  prettyPrint.addEventListener('change', scheduleConvert);
+
+  clearBtn.addEventListener('click', () => {
+    inputText.value = '';
+    outputArea.textContent = '';
+    outputArea.classList.remove('error');
+  });
+
+  copyBtn.addEventListener('click', () => {
+    const text = outputArea.textContent;
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => showToast('Copied!'));
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    const text = outputArea.textContent;
+    if (!text) return;
+    const ext = toFormat.value === 'yaml' ? 'yaml' : toFormat.value;
+    const blob = new Blob([text], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'output.' + ext;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded!');
+  });
+
+  // File upload
+  fileUpload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      inputText.value = ev.target.result;
+      // Auto-detect format
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (['csv', 'json', 'yaml', 'yml'].includes(ext)) {
+        fromFormat.value = ext === 'yml' ? 'yaml' : ext;
+      }
+      scheduleConvert();
+    };
+    reader.readAsText(file);
+  });
+
+  // Drag & drop
+  ['dragenter', 'dragover'].forEach(evt => {
+    inputPanel.addEventListener(evt, (e) => {
+      e.preventDefault();
+      inputPanel.classList.add('dragover');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(evt => {
+    inputPanel.addEventListener(evt, () => {
+      inputPanel.classList.remove('dragover');
+    });
+  });
+
+  inputPanel.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      inputText.value = ev.target.result;
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (['csv', 'json', 'yaml', 'yml'].includes(ext)) {
+        fromFormat.value = ext === 'yml' ? 'yaml' : ext;
+      }
+      scheduleConvert();
+    };
+    reader.readAsText(file);
+  });
+})();
+</script>
+</body>
+</html>

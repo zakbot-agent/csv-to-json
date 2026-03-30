@@ -1,0 +1,26 @@
+{
+  "name": "csv-to-json",
+  "version": "1.0.0",
+  "description": "Convert between CSV, JSON, and YAML formats. CLI + Web UI.",
+  "main": "dist/index.js",
+  "bin": {
+    "csv-to-json": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "keywords": [
+    "csv",
+    "json",
+    "yaml",
+    "converter",
+    "cli"
+  ],
+  "author": "Zakaria Kone",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "typescript": "^6.0.2"
+  }
+}
